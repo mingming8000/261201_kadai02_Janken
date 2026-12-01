@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>磯野家じゃんけん</title>
+    <!-- 丸ゴシックの文字（M PLUS Rounded 1c）。読み込めないときはパソコンの丸ゴシック・ゴシックで表示 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap">
+    <link rel="stylesheet" href="./reset.css">
+    <link rel="stylesheet" href="./sample.css">
+    <!-- 紙吹雪ライブラリ https://github.com/catdad/canvas-confetti -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+</head>
+
+<body>
+    <div class="game">
+        <!-- ===== 上：タイトルとスコアの帯（格闘ゲーム風） ===== -->
+        <header class="topbar">
+            <h1 class="title">磯野家じゃんけん</h1>
+            <button id="sound_btn" class="sound-btn" aria-pressed="true">🔊 音あり</button>
+        </header>
+
+        <section class="hud" aria-label="スコア">
+            <div class="hud__side hud__side--katuo">
+                <span class="hud__name">カツオ</span>
+                <span class="pips" aria-label="カツオの勝ち数">
+                    <span class="score" data-player="katuo" data-n="1"></span>
+                    <span class="score" data-player="katuo" data-n="2"></span>
+                    <span class="score" data-player="katuo" data-n="3"></span>
+                </span>
+            </div>
+            <div class="hud__center">
+                <span class="hud__vs">VS</span>
+                <span id="result" class="hud__total">0勝 0敗 0引き分け</span>
+            </div>
+            <div class="hud__side hud__side--sazae">
+                <span class="pips" aria-label="サザエさんの勝ち数">
+                    <span class="score" data-player="sazae" data-n="1"></span>
+                    <span class="score" data-player="sazae" data-n="2"></span>
+                    <span class="score" data-player="sazae" data-n="3"></span>
+                </span>
+                <span class="hud__name">サザエさん</span>
+            </div>
+        </section>
+
+        <!-- ===== 真ん中：対戦の場面（顔・出した手・VS・出した手・顔） ===== -->
+        <main class="arena">
+            <!-- カツオの顔（表情が変わる） -->
+            <div class="fighter fighter--katuo">
+                <div class="avatar" id="avatar_katuo">
+                    <img class="face" id="face_katuo" src="./img/faces/katuo_normal.jpg" alt="カツオ">
+                    <span class="finger" aria-hidden="true">👆</span>
+                </div>
+                <span class="mood" id="mood_katuo" hidden></span>
+            </div>
+
+            <!-- カツオが出した手 -->
+            <div class="played played--katuo">
+                <div class="played__hand" id="played_katuo"><span class="played__empty">？</span></div>
+                <p class="played__name" id="played_katuo_name">カツオの手</p>
+            </div>
+
+            <!-- 真ん中：掛け声と勝ち負け -->
+            <div class="clash">
+                <div id="call" class="call" aria-live="polite"></div>
+                <p id="judgement" class="judgement">VS</p>
+            </div>
+
+            <!-- サザエさんの手：枠は1つ。選ばれた手の動画だけをここで再生 -->
+            <div class="played played--sazae">
+                <div class="pc-screen" id="pc_screen">
+                    <video class="pc-video" src="./img/sazae_gu.mp4" playsinline muted preload="auto"></video>
+                    <video class="pc-video" src="./img/sazae_choki.mp4" playsinline muted preload="auto"></video>
+                    <video class="pc-video" src="./img/sazae_par.mp4" playsinline muted preload="auto"></video>
+                    <span class="pc-screen__cover">？</span>
+                    <!-- 動画が終わったら「何を出したか」を大きく重ねる -->
+                    <div class="pc-screen__result" id="pc_result" hidden>
+                        <img id="pc_result_img" src="./img/Gu_300px.png" alt="">
+                        <span id="pc_result_name"></span>
+                    </div>
+                </div>
+                <p class="played__name" id="played_sazae_name">サザエさんの手</p>
+            </div>
+
+            <!-- サザエさんの顔 -->
+            <div class="fighter fighter--sazae">
+                <div class="avatar" id="avatar_sazae">
+                    <img class="face" id="face_sazae" src="./img/faces/sazae_normal.jpg" alt="サザエさん">
+                    <span class="finger" aria-hidden="true">👆</span>
+                </div>
+                <span class="mood" id="mood_sazae" hidden></span>
+            </div>
+        </main>
+
+        <!-- ===== 案内の帯：いまの状況と、次にやること ===== -->
+        <section class="banner" aria-live="polite">
+            <p class="banner__text"><span id="status" class="status">手を選んでね</span><span id="guide" class="guide">下のグー・チョキ・パーを押してね</span></p>
+            <p id="taunt" class="taunt" hidden></p>
+
+            <!-- あっち向いてホイの方向ボタン（ホイの番のときだけ表示） -->
+            <div id="hoi" class="hoi" hidden>
+                <p id="hoi_title" class="hoi__title"></p>
+                <div class="hoi__pad">
+                    <button class="dir-btn" data-dir="left" aria-label="左">⬅️</button>
+                    <button class="dir-btn" data-dir="up" aria-label="上">⬆️</button>
+                    <button class="dir-btn" data-dir="down" aria-label="下">⬇️</button>
+                    <button class="dir-btn" data-dir="right" aria-label="右">➡️</button>
+                </div>
+            </div>
+            <p id="hoi_result" class="hoi__result" hidden></p>
+        </section>
+
+        <!-- ===== 下：操作（手のボタンとカメラ） ===== -->
+        <section class="controls" aria-label="手を出す">
+            <ul class="hands" id="my_hands">
+                <li><button class="hand-btn" data-hand="0"><img src="./img/Gu_300px.png" alt=""><span class="hand-btn__name">グー</span><kbd class="key">1</kbd></button></li>
+                <li><button class="hand-btn" data-hand="1"><img src="./img/Choki_300px.png" alt=""><span class="hand-btn__name">チョキ</span><kbd class="key">2</kbd></button></li>
+                <li><button class="hand-btn" data-hand="2"><img src="./img/Par_300px.png" alt=""><span class="hand-btn__name">パー</span><kbd class="key">3</kbd></button></li>
+            </ul>
+
+            <div class="controls__side">
+                <!-- カメラで手を認識（camera.ts） -->
+                <button id="camera_btn" class="camera-btn" aria-pressed="false">📷 カメラで遊ぶ</button>
+                <div id="camera" class="camera" hidden>
+                    <div class="camera__view">
+                        <video id="camera_video" class="camera__video" playsinline muted></video>
+                        <!-- いまカメラが何の手だと思っているか -->
+                        <div class="camera__live" id="camera_live" hidden>
+                            <img id="camera_live_img" src="./img/Gu_300px.png" alt="">
+                            <span id="camera_live_text"></span>
+                        </div>
+                    </div>
+                    <div class="camera__bar"><span id="camera_meter" class="camera__meter"></span></div>
+                    <p id="camera_status" class="camera__status" aria-live="polite"></p>
+                    <p class="camera__note">映像はこのブラウザの中だけで処理し、送信しません</p>
+                </div>
+            </div>
+        </section>
+        <p class="keys-help">キーボード：<kbd>1</kbd><kbd>2</kbd><kbd>3</kbd>（または <kbd>G</kbd><kbd>C</kbd><kbd>P</kbd>）で手を出す ／ <kbd>Enter</kbd> もう一度 ／ <kbd>M</kbd> 音 ／ ホイは <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd></p>
+
+        <!-- ===== 設定と成績（遊んでいる間はたたんでおく） ===== -->
+        <details class="panel">
+            <summary>⚙️ 設定 <span class="panel__summary" id="settings_summary"></span></summary>
+            <div class="panel__body settings">
+                <fieldset class="level" id="level">
+                    <legend class="level__legend">サザエさんの強さ</legend>
+                    <label><input type="radio" name="level" value="easy"><span>やさしい</span></label>
+                    <label><input type="radio" name="level" value="normal" checked><span>ふつう</span></label>
+                    <label><input type="radio" name="level" value="hard"><span>つよい</span></label>
+                </fieldset>
+                <p id="level_desc" class="level__desc">サザエさんはランダムに出します</p>
+                <label class="switch">
+                    <input type="checkbox" id="hoi_mode">
+                    <span class="switch__track"></span>
+                    <span class="switch__label">あっち向いてホイ ルール</span>
+                </label>
+                <p class="switch__desc" id="hoi_desc">じゃんけんに勝てば1ポイント</p>
+            </div>
+        </details>
+
+        <!-- 通算成績（localStorage に保存。ページを閉じても残る） -->
+        <details class="panel stats">
+            <summary>📊 カツオの通算成績</summary>
+            <div class="panel__body">
+                <div class="stats__grid">
+                    <div class="stat"><span class="stat__label">試合</span><span class="stat__value" id="st_matches">0</span><span class="stat__sub" id="st_match_wl">0勝 0敗</span></div>
+                    <div class="stat"><span class="stat__label">勝率</span><span class="stat__value" id="st_rate">-</span><span class="stat__sub">試合ベース</span></div>
+                    <div class="stat"><span class="stat__label">連勝中</span><span class="stat__value" id="st_streak">0</span><span class="stat__sub" id="st_best">最高 0 連勝</span></div>
+                    <div class="stat"><span class="stat__label">じゃんけん</span><span class="stat__value" id="st_rounds">0</span><span class="stat__sub" id="st_round_wld">0勝 0敗 0分</span></div>
+                </div>
+                <h3 class="stats__subtitle">カツオのクセ（サザエさんはこれを覚えています）</h3>
+                <div class="habit" id="habit">
+                    <div class="habit__row"><span class="habit__name">グー</span><span class="habit__bar"><span class="habit__fill" data-hand="0"></span></span><span class="habit__pct" data-hand="0">-</span></div>
+                    <div class="habit__row"><span class="habit__name">チョキ</span><span class="habit__bar"><span class="habit__fill" data-hand="1"></span></span><span class="habit__pct" data-hand="1">-</span></div>
+                    <div class="habit__row"><span class="habit__name">パー</span><span class="habit__bar"><span class="habit__fill" data-hand="2"></span></span><span class="habit__pct" data-hand="2">-</span></div>
+                </div>
+                <p class="habit__note" id="habit_note">まだデータがありません</p>
+
+                <h3 class="stats__subtitle">最近の試合</h3>
+                <ol class="history" id="st_history">
+                    <li class="history__empty">まだ試合がありません</li>
+                </ol>
+                <button id="stats_reset" class="stats__reset">成績をリセット</button>
+            </div>
+        </details>
+
+        <!-- 流れるスライドショー（同じリストを2つ並べて無限ループに見せる） -->
+        <footer class="slider" aria-hidden="true">
+            <div class="slider__wrap">
+                <ul class="slider__list">
+                    <li><img src="./img/sa01.jpg" alt=""></li>
+                    <li><img src="./img/sa02.jpg" alt=""></li>
+                    <li><img src="./img/sa03.jpg" alt=""></li>
+                    <li><img src="./img/sa04.jpg" alt=""></li>
+                </ul>
+                <ul class="slider__list">
+                    <li><img src="./img/sa01.jpg" alt=""></li>
+                    <li><img src="./img/sa02.jpg" alt=""></li>
+                    <li><img src="./img/sa03.jpg" alt=""></li>
+                    <li><img src="./img/sa04.jpg" alt=""></li>
+                </ul>
+            </div>
+        </footer>
+    </div>
+
+    <!-- 試合終了モーダル（HTMLに最初から置いておき、表示/非表示を切り替える） -->
+    <div id="modal" class="modal" hidden>
+        <div class="modal__box">
+            <p id="record" class="modal__record" hidden></p>
+            <p id="kekka" class="modal__text"></p>
+            <button id="owari" class="modal__btn">もう一度あそぶ <kbd class="key key--inline">Enter</kbd></button>
+        </div>
+    </div>
+
+    <!-- TypeScript（src/*.ts）を npm run build で変換したもの -->
+    <script src="./js/main.js"></script>
+    <script src="./js/camera.js"></script>
+</body>
+
+</html>

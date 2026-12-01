@@ -1,0 +1,14 @@
+{
+  "name": "isono-janken",
+  "version": "4.0.0",
+  "private": true,
+  "description": "磯野家じゃんけん（TypeScript 版）",
+  "scripts": {
+    "build": "tsc",
+    "watch": "tsc --watch",
+    "check": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
+}
